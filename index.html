@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>네온 테트리스 (Neon Tetris)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    body {
+      background: radial-gradient(circle at top, #12182b, #070912);
+      color: #e6f1ff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      overflow-x: hidden;
+    }
+    h1 {
+      font-size: 1.5rem;
+      letter-spacing: 3px;
+      margin-bottom: 12px;
+      color: #00f5ff;
+      text-shadow: 0 0 12px rgba(0, 245, 255, 0.7);
+    }
+    .game-container {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      justify-content: center;
+      max-width: 100%;
+    }
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 110px;
+    }
+    .panel-box {
+      background: rgba(16, 24, 48, 0.85);
+      border: 1px solid rgba(0, 245, 255, 0.3);
+      border-radius: 10px;
+      padding: 8px;
+      text-align: center;
+      box-shadow: 0 0 15px rgba(0, 0, 0, 0.4);
+    }
+    .panel-title {
+      font-size: 0.7rem;
+      color: #7da2ff;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+    .panel-value {
+      font-size: 1.15rem;
+      font-weight: bold;
+      color: #ffffff;
+    }
+    canvas#board {
+      background: #0a0e1d;
+      border: 2px solid #00f5ff;
+      border-radius: 8px;
+      box-shadow: 0 0 24px rgba(0, 245, 255, 0.25);
+      display: block;
+    }
+    canvas.mini {
+      background: #070b17;
+      border-radius: 6px;
+      display: block;
+      margin: 0 auto;
+    }
+    .board-wrapper {
+      position: relative;
+    }
+    .popup-text {
+      position: absolute;
+      top: 40%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 1.6rem;
+      font-weight: 900;
+      color: #ffe600;
+      text-shadow: 0 0 14px rgba(255, 230, 0, 0.9);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s;
+      white-space: nowrap;
+    }
+    .popup-text.show {
+      opacity: 1;
+    }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(7, 9, 18, 0.85);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      text-align: center;
+      padding: 16px;
+    }
+    .overlay.hidden { display: none; }
+    button.btn {
+      background: linear-gradient(135deg, #00f5ff, #0066ff);
+      color: #050814;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 22px;
+      font-size: 0.95rem;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 0 14px rgba(0, 245, 255, 0.4);
+    }
+    button.btn:active { transform: scale(0.96); }
+    .mobile-controls {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 14px;
+      width: 100%;
+      max-width: 340px;
+    }
+    .ctrl-btn {
+      background: rgba(20, 32, 64, 0.9);
+      border: 1px solid rgba(0, 245, 255, 0.35);
+      color: #e6f1ff;
+      border-radius: 8px;
+      padding: 12px 0;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .ctrl-btn:active { background: rgba(0, 245, 255, 0.25); }
+    .hint {
+      margin-top: 10px;
+      font-size: 0.72rem;
+      color: #8899bb;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <h1>NEON TETRIS</h1>
+
+  <div class="game-container">
+    <div class="side-panel">
+      <div class="panel-box">
+        <div class="panel-title">HOLD (C)</div>
+        <canvas id="hold" class="mini" width="80" height="80"></canvas>
+      </div>
+      <div class="panel-box">
+        <div class="panel-title">SCORE</div>
+        <div id="score" class="panel-value">0</div>
+      </div>
+      <div class="panel-box">
+        <div class="panel-title">BEST</div>
+        <div id="best" class="panel-value">0</div>
+      </div>
+      <div class="panel-box">
+        <div class="panel-title">LEVEL</div>
+        <div id="level" class="panel-value">1</div>
+      </div>
+    </div>
+
+    <div class="board-wrapper">
+      <canvas id="board" width="240" height="480"></canvas>
+      <div id="popup" class="popup-text"></div>
+      <div id="overlay" class="overlay">
+        <div id="overlay-title" style="font-size:1.3rem;font-weight:bold;color:#00f5ff;">네온 테트리스</div>
+        <div id="overlay-sub" style="font-size:0.85rem;color:#c0d0ff;">시작하려면 버튼을 누르세요</div>
+        <button id="start-btn" class="btn">게임 시작</button>
+      </div>
+    </div>
+
+    <div class="side-panel">
+      <div class="panel-box">
+        <div class="panel-title">NEXT</div>
+        <canvas id="next" class="mini" width="80" height="80"></canvas>
+      </div>
+      <div class="panel-box">
+        <div class="panel-title">LINES</div>
+        <div id="lines" class="panel-value">0</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mobile-controls">
+    <button class="ctrl-btn" data-action="left">◀</button>
+    <button class="ctrl-btn" data-action="rotate">↻</button>
+    <button class="ctrl-btn" data-action="right">▶</button>
+    <button class="ctrl-btn" data-action="drop">▼</button>
+    <button class="ctrl-btn" data-action="hold" style="grid-column: span 2;">HOLD</button>
+    <button class="ctrl-btn" data-action="hard" style="grid-column: span 2;">HARD DROP</button>
+  </div>
+
+  <div class="hint">PC: ← → 이동 / ↑ 회전 / ↓ 소프트 드롭 / Space 하드 드롭 / C·Shift 홀드 / P 일시정지</div>
+
+  <script>
+    const COLS = 10, ROWS = 20, SIZE = 24;
+    const COLORS = {
+      I: '#00f5ff', O: '#ffe600', T: '#b400ff',
+      S: '#00ff66', Z: '#ff2a5f', J: '#2979ff', L: '#ff9100'
+    };
+    const SHAPES = {
+      I: [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+      O: [[1,1],[1,1]],
+      T: [[0,1,0],[1,1,1],[0,0,0]],
+      S: [[0,1,1],[1,1,0],[0,0,0]],
+      Z: [[1,1,0],[0,1,1],[0,0,0]],
+      J: [[1,0,0],[1,1,1],[0,0,0]],
+      L: [[0,0,1],[1,1,1],[0,0,0]]
+    };
+
+    const boardCanvas = document.getElementById('board');
+    const ctx = boardCanvas.getContext('2d');
+    const nextCtx = document.getElementById('next').getContext('2d');
+    const holdCtx = document.getElementById('hold').getContext('2d');
+
+    const scoreEl = document.getElementById('score');
+    const bestEl = document.getElementById('best');
+    const levelEl = document.getElementById('level');
+    const linesEl = document.getElementById('lines');
+    const popupEl = document.getElementById('popup');
+    const overlay = document.getElementById('overlay');
+    const overlayTitle = document.getElementById('overlay-title');
+    const overlaySub = document.getElementById('overlay-sub');
+    const startBtn = document.getElementById('start-btn');
+
+    let grid, piece, nextType, holdType, canHold, bag, score, lines, level, combo;
+    let bestScore = parseInt(localStorage.getItem('neon_tetris_best') || '0', 10);
+    bestEl.textContent = bestScore;
+
+    let dropInterval = 800, lastTime = 0, dropCounter = 0;
+    let running = false, paused = false, animId = null;
+
+    function createGrid() {
+      return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    }
+
+    function refillBag() {
+      const types = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
+      for (let i = types.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [types[i], types[j]] = [types[j], types[i]];
+      }
+      bag.push(...types);
+    }
+
+    function getNextType() {
+      if (bag.length < 7) refillBag();
+      return bag.shift();
+    }
+
+    function spawnPiece(type = nextType) {
+      const shape = SHAPES[type].map(row => [...row]);
+      piece = {
+        type, shape,
+        x: Math.floor((COLS - shape[0].length) / 2),
+        y: type === 'I' ? -1 : 0
+      };
+      if (type === nextType) nextType = getNextType();
+      canHold = true;
+      if (collides(piece.x, piece.y, piece.shape)) {
+        gameOver();
+      }
+      drawMini(nextCtx, nextType);
+      drawMini(holdCtx, holdType);
+    }
+
+    function collides(px, py, shape) {
+      for (let r = 0; r < shape.length; r++) {
+        for (let c = 0; c < shape[r].length; c++) {
+          if (!shape[r][c]) continue;
+          const nx = px + c, ny = py + r;
+          if (nx < 0 || nx >= COLS || ny >= ROWS) return true;
+          if (ny >= 0 && grid[ny][nx]) return true;
+        }
+      }
+      return false;
+    }
+
+    function rotateMatrix(matrix) {
+      const N = matrix.length;
+      return Array.from({ length: N }, (_, r) =>
+        Array.from({ length: N }, (_, c) => matrix[N - 1 - c][r])
+      );
+    }
+
+    function rotate() {
+      const rotated = rotateMatrix(piece.shape);
+      const kicks = [0, -1, 1, -2, 2];
+      for (const k of kicks) {
+        if (!collides(piece.x + k, piece.y, rotated)) {
+          piece.x += k;
+          piece.shape = rotated;
+          return;
+        }
+      }
+    }
+
+    function move(dx, dy) {
+      if (!collides(piece.x + dx, piece.y + dy, piece.shape)) {
+        piece.x += dx;
+        piece.y += dy;
+        return true;
+      }
+      return false;
+    }
+
+    function hardDrop() {
+      let dropped = 0;
+      while (move(0, 1)) dropped++;
+      score += dropped * 2;
+      lockPiece();
+    }
+
+    function hold() {
+      if (!canHold) return;
+      const current = piece.type;
+      if (!holdType) {
+        holdType = current;
+        spawnPiece();
+      } else {
+        const prev = holdType;
+        holdType = current;
+        spawnPiece(prev);
+      }
+      canHold = false;
+      drawMini(holdCtx, holdType);
+    }
+
+    function showPopup(text) {
+      popupEl.textContent = text;
+      popupEl.classList.add('show');
+      setTimeout(() => popupEl.classList.remove('show'), 700);
+    }
+
+    function lockPiece() {
+      for (let r = 0; r < piece.shape.length; r++) {
+        for (let c = 0; c < piece.shape[r].length; c++) {
+          if (piece.shape[r][c] && piece.y + r >= 0) {
+            grid[piece.y + r][piece.x + c] = piece.type;
+          }
+        }
+      }
+      clearLines();
+      spawnPiece();
+      updateUI();
+    }
+
+    function clearLines() {
+      let cleared = 0;
+      for (let r = ROWS - 1; r >= 0; r--) {
+        if (grid[r].every(cell => cell !== null)) {
+          grid.splice(r, 1);
+          grid.unshift(Array(COLS).fill(null));
+          cleared++;
+          r++;
+        }
+      }
+      if (cleared > 0) {
+        combo++;
+        const base = [0, 100, 300, 500, 800][cleared] || 800;
+        score += (base + combo * 50) * level;
+        lines += cleared;
+        level = Math.floor(lines / 10) + 1;
+        dropInterval = Math.max(100, 800 - (level - 1) * 65);
+        const labels = ['', 'SINGLE!', 'DOUBLE!', 'TRIPLE!', 'TETRIS!!'];
+        showPopup(combo > 1 ? `${labels[cleared]} ${combo}x` : labels[cleared]);
+      } else {
+        combo = 0;
+      }
+    }
+
+    function updateUI() {
+      scoreEl.textContent = score;
+      linesEl.textContent = lines;
+      levelEl.textContent = level;
+      if (score > bestScore) {
+        bestScore = score;
+        bestEl.textContent = bestScore;
+        localStorage.setItem('neon_tetris_best', bestScore);
+      }
+    }
+
+    function drawCell(context, x, y, color, size = SIZE, ghost = false) {
+      context.fillStyle = ghost ? 'rgba(255,255,255,0.12)' : color;
+      context.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
+      if (!ghost) {
+        context.strokeStyle = 'rgba(255,255,255,0.35)';
+        context.strokeRect(x * size + 1, y * size + 1, size - 2, size - 2);
+      }
+    }
+
+    function drawMini(context, type) {
+      context.clearRect(0, 0, 80, 80);
+      if (!type) return;
+      const shape = SHAPES[type];
+      const s = 16;
+      const ox = (80 - shape[0].length * s) / 2;
+      const oy = (80 - shape.length * s) / 2;
+      for (let r = 0; r < shape.length; r++) {
+        for (let c = 0; c < shape[r].length; c++) {
+          if (shape[r][c]) {
+            context.fillStyle = COLORS[type];
+            context.fillRect(ox + c * s + 1, oy + r * s + 1, s - 2, s - 2);
+          }
+        }
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
+      ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          ctx.strokeRect(c * SIZE, r * SIZE, SIZE, SIZE);
+          if (grid[r][c]) drawCell(ctx, c, r, COLORS[grid[r][c]]);
+        }
+      }
+      if (piece) {
+        let gy = piece.y;
+        while (!collides(piece.x, gy + 1, piece.shape)) gy++;
+        for (let r = 0; r < piece.shape.length; r++) {
+          for (let c = 0; c < piece.shape[r].length; c++) {
+            if (piece.shape[r][c]) {
+              if (gy + r >= 0) drawCell(ctx, piece.x + c, gy + r, COLORS[piece.type], SIZE, true);
+              if (piece.y + r >= 0) drawCell(ctx, piece.x + c, piece.y + r, COLORS[piece.type]);
+            }
+          }
+        }
+      }
+    }
+
+    function update(time = 0) {
+      if (!running || paused) return;
+      const delta = time - lastTime;
+      lastTime = time;
+      dropCounter += delta;
+      if (dropCounter > dropInterval) {
+        if (!move(0, 1)) lockPiece();
+        dropCounter = 0;
+      }
+      draw();
+      animId = requestAnimationFrame(update);
+    }
+
+    function startGame() {
+      grid = createGrid();
+      bag = [];
+      nextType = getNextType();
+      holdType = null;
+      score = 0; lines = 0; level = 1; combo = 0;
+      dropInterval = 800;
+      running = true; paused = false;
+      overlay.classList.add('hidden');
+      spawnPiece();
+      updateUI();
+      lastTime = performance.now();
+      dropCounter = 0;
+      if (animId) cancelAnimationFrame(animId);
+      animId = requestAnimationFrame(update);
+    }
+
+    function gameOver() {
+      running = false;
+      overlayTitle.textContent = 'GAME OVER';
+      overlaySub.textContent = `점수: ${score}`;
+      startBtn.textContent = '다시 시작';
+      overlay.classList.remove('hidden');
+    }
+
+    startBtn.addEventListener('click', startGame);
+
+    document.addEventListener('keydown', e => {
+      if (!running) return;
+      if (e.key === 'p' || e.key === 'P') {
+        paused = !paused;
+        if (!paused) { lastTime = performance.now(); animId = requestAnimationFrame(update); }
+        return;
+      }
+      if (paused) return;
+      if (e.key === 'ArrowLeft') move(-1, 0);
+      else if (e.key === 'ArrowRight') move(1, 0);
+      else if (e.key === 'ArrowDown') { if (move(0, 1)) { score += 1; updateUI(); } }
+      else if (e.key === 'ArrowUp') rotate();
+      else if (e.key === ' ') { e.preventDefault(); hardDrop(); }
+      else if (e.key === 'c' || e.key === 'C' || e.key === 'Shift') hold();
+      draw();
+    });
+
+    document.querySelectorAll('.ctrl-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!running || paused) return;
+        const a = btn.dataset.action;
+        if (a === 'left') move(-1, 0);
+        else if (a === 'right') move(1, 0);
+        else if (a === 'rotate') rotate();
+        else if (a === 'drop') { if (move(0, 1)) { score += 1; updateUI(); } }
+        else if (a === 'hard') hardDrop();
+        else if (a === 'hold') hold();
+        draw();
+      });
+    });
+  </script>
+</body>
+</html>
