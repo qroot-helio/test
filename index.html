@@ -1,536 +1,170 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>마인크래프트 웹 게임 (Minecraft Web)</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>별궤도 스텝</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #87ceeb; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  #game { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
-  #crosshair {
-    position: fixed; left: 50%; top: 50%; width: 22px; height: 22px;
-    transform: translate(-50%, -50%); pointer-events: none; z-index: 5;
-  }
-  #crosshair::before, #crosshair::after {
-    content: ""; position: absolute; background: rgba(255,255,255,0.9);
-    box-shadow: 0 0 3px rgba(0,0,0,0.8);
-  }
-  #crosshair::before { left: 50%; top: 0; width: 2px; height: 100%; transform: translateX(-50%); }
-  #crosshair::after { top: 50%; left: 0; height: 2px; width: 100%; transform: translateY(-50%); }
-  #hud {
-    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
-    display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 6;
-    pointer-events: none;
-  }
-  #hotbar {
-    display: flex; gap: 6px; padding: 6px; border-radius: 8px;
-    background: rgba(0,0,0,0.45); backdrop-filter: blur(4px);
-  }
-  .slot {
-    width: 52px; height: 52px; border: 2px solid rgba(255,255,255,0.25);
-    border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    color: #fff; font-size: 9px; text-align: center; background: rgba(255,255,255,0.06);
-    transition: border-color 0.12s, transform 0.12s;
-  }
-  .slot.active { border-color: #ffd54f; transform: translateY(-4px); box-shadow: 0 0 12px rgba(255,213,79,0.6); }
-  .slot .ico { font-size: 20px; line-height: 1; }
-  .slot .pwr { opacity: 0.75; font-size: 8px; margin-top: 2px; }
-  #stats {
-    color: #fff; font-size: 12px; text-shadow: 0 1px 3px rgba(0,0,0,0.8);
-    background: rgba(0,0,0,0.4); padding: 4px 12px; border-radius: 20px;
-  }
-  #overlay {
-    position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
-    background: rgba(6,10,20,0.82); color: #e6f1ff; text-align: center; padding: 20px;
-  }
-  #overlay .panel { max-width: 480px; }
-  #overlay h1 { font-size: 1.6rem; color: #7cff9b; text-shadow: 0 0 14px rgba(124,255,155,0.6); margin-bottom: 12px; }
-  #overlay p { font-size: 0.9rem; line-height: 1.7; opacity: 0.9; }
-  #overlay .key { display: inline-block; background: rgba(255,255,255,0.14); border-radius: 4px; padding: 1px 6px; margin: 0 2px; font-weight: 600; }
-  #overlay button {
-    margin-top: 18px; padding: 12px 28px; font-size: 1rem; font-weight: 700; cursor: pointer;
-    border: none; border-radius: 8px; background: linear-gradient(135deg, #4caf50, #2e7d32); color: #fff;
-    box-shadow: 0 6px 20px rgba(76,175,80,0.4);
-  }
-  #overlay button:hover { filter: brightness(1.1); }
-  #touch {
-    position: fixed; right: 14px; bottom: 90px; z-index: 6; display: none; flex-direction: column; gap: 10px;
-  }
-  #touch button {
-    width: 56px; height: 56px; border-radius: 50%; border: none; font-size: 20px; color: #fff;
-    background: rgba(0,0,0,0.45); backdrop-filter: blur(4px);
-  }
-  @media (hover: none) and (pointer: coarse) {
-    #touch { display: flex; }
-  }
+html,body{margin:0;height:100%;overflow:hidden;background:#14101f;color:#fff;font-family:sans-serif;touch-action:none;user-select:none}
+canvas{display:block;width:100%;height:100%}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#14101fee;text-align:center;padding:16px}
+button{width:240px;padding:14px;font-size:17px;border:2px solid #9dff6a;border-radius:10px;background:transparent;color:#fff;cursor:pointer}
+p{margin:4px;color:#bbb;line-height:1.6}
 </style>
 </head>
 <body>
-<canvas id="game"></canvas>
-<div id="crosshair"></div>
-<div id="hud">
-  <div id="stats">블록 파괴: <span id="destroyed">0</span></div>
-  <div id="hotbar"></div>
+<canvas id="c"></canvas>
+<div id="menu">
+<h1>별궤도 스텝</h1>
+<p id="msg">도는 별이 다음 칸에 닿는 순간 누르세요<br>스페이스 / 아무 키 / 클릭 / 터치</p>
+<div id="list"></div>
+<p>Esc 일시정지 · [ ] 판정 오프셋 <span id="off"></span></p>
 </div>
-<div id="touch">
-  <button id="btnUp">▲</button>
-  <button id="btnDown">▼</button>
-</div>
-<div id="overlay">
-  <div class="panel">
-    <h1>⛏ 마인크래프트 웹 게임</h1>
-    <p>
-      <span class="key">마우스 이동</span> 시점 회전 · <span class="key">WASD</span> 이동 · <span class="key">Space</span> 점프<br />
-      <span class="key">왼쪽 마우스</span> 블록 채굴 (누르고 있으면 자동으로 계속 휘두름)<br />
-      <span class="key">1~6</span> 무기 선택 · 블록마다 체력이 달라 여러 번 때려야 부서집니다.
-    </p>
-    <button id="startBtn">게임 시작</button>
-  </div>
-</div>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-(function () {
-  "use strict";
+const $=id=>document.getElementById(id);
+const cv=$('c'),g=cv.getContext('2d');
+const store={get(k){try{return +localStorage.getItem(k)||0}catch(e){return 0}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+// 1=한 박(직진), h=반 박, t=한 박 반
+const STAGES=[
+ {name:'1. 첫 걸음',bpm:96,map:'11111111 11ht11ht 1111th11 ht11th11 11111111'},
+ {name:'2. 계단 은하',bpm:112,map:'1111 htht11 thth11 11htht 1t1h1t1h hhtt11 htht1111'},
+ {name:'3. 유성우',bpm:132,map:'1111 hhtt hhtt htht htht 11hhtt thth1t1h htht htht hhtt1111'}
+];
+const WIN=0.13;
+let ac,out,S=null,offset=store.get('os-off'),W,H,cam={x:0,y:0},pop={text:'',at:0,color:'#fff'};
 
-  // ---------------------------------------------------------------------------
-  // 기본 상수
-  // ---------------------------------------------------------------------------
-  const BLOCK_SIZE = 1;
-  const WORLD_SIZE = 16;      // 한 변의 블록 개수 (16x16 기둥)
-  const WORLD_HEIGHT = 8;     // 지형 높이
-  const REACH = 6;            // 채굴 가능 거리
+function resize(){const r=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*r;cv.height=H*r;g.setTransform(r,0,0,r,0,0)}
+addEventListener('resize',resize);resize();
 
-  // 블록 종류별 체력(내구도). 무기 파워보다 커서 여러 번 때려야 부서짐.
-  const BLOCK_TYPES = {
-    grass:  { name: "잔디",  color: 0x4caf50, hp: 12 },
-    dirt:   { name: "흙",    color: 0x8d6e63, hp: 10 },
-    stone:  { name: "돌",    color: 0x9e9e9e, hp: 28 },
-    wood:   { name: "나무",  color: 0x8d6e63, hp: 18 },
-    sand:   { name: "모래",  color: 0xe6d29a, hp: 8  },
-    leaves: { name: "잎",    color: 0x3fa34d, hp: 6  },
-    iron:   { name: "철광석", color: 0xd4c7b0, hp: 40 },
-    diamond:{ name: "다이아", color: 0x59e0ff, hp: 60 },
-  };
+function tone(freq,at,dur,type,vol){
+ const o=ac.createOscillator(),a=ac.createGain();
+ o.type=type;o.frequency.value=freq;
+ a.gain.setValueAtTime(vol,at);a.gain.exponentialRampToValueAtTime(0.001,at+dur);
+ o.connect(a);a.connect(out);o.start(at);o.stop(at+dur);
+}
 
-  // 무기(도구) 정의. 파워는 블록 체력보다 낮게 설정 -> 여러 번 타격 필요.
-  const WEAPONS = [
-    { key: "hand",   name: "맨손",     ico: "✋", power: 2 },
-    { key: "wood",   name: "나무 곡괭이", ico: "⛏", power: 4 },
-    { key: "stone",  name: "돌 곡괭이",  ico: "⛏", power: 6 },
-    { key: "iron",   name: "철 곡괭이",  ico: "⛏", power: 9 },
-    { key: "gold",   name: "금 곡괭이",  ico: "⛏", power: 12 },
-    { key: "diamond",name: "다이아 곡괭이", ico: "⛏", power: 16 },
-  ];
-  let currentWeapon = 0;
+function start(n){
+ ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+ ac.resume();
+ if(out)out.disconnect();
+ out=ac.createGain();out.connect(ac.destination);
+ const st=STAGES[n],spb=60/st.bpm,beats=[...st.map.replace(/ /g,'')].map(c=>c==='h'?0.5:c==='t'?1.5:1);
+ const tiles=[{x:0,y:0}],t=[4*spb],d=[];
+ let dir=0;
+ beats.forEach((b,i)=>{
+  if(i)dir+=Math.PI*(1+b);
+  d.push(dir);t.push(t[i]+b*spb);
+  tiles.push({x:tiles[i].x+Math.cos(dir),y:tiles[i].y+Math.sin(dir)});
+ });
+ const t0=ac.currentTime+0.15;
+ const scale=[262,311,349,392,466,523,622];
+ for(let k=0;k*spb<t[t.length-1];k++){
+  tone(k%4?90:65,t0+k*spb,0.18,'sine',0.5);
+  tone(6000,t0+(k+0.5)*spb,0.03,'square',0.03);
+  if(k%4===0)tone(scale[(k/4*3)%5]/4,t0+k*spb,spb*3,'sawtooth',0.07);
+ }
+ t.forEach((x,i)=>tone(scale[(i*2+(i>>3))%7],t0+x,0.22,'triangle',0.22));
+ S={n,st,spb,t,d,tiles,t0,cur:0,life:5,score:0,perfect:0};
+ cam={x:0,y:0};pop.text='';
+ document.activeElement.blur();
+ $('menu').style.display='none';
+}
 
-  // ---------------------------------------------------------------------------
-  // 렌더러 / 씬 / 카메라
-  // ---------------------------------------------------------------------------
-  const canvas = document.getElementById("game");
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setSize(window.innerWidth, window.innerHeight);
+const now=()=>ac.currentTime-S.t0-(ac.outputLatency||0)-offset/1000;
+function say(text,color){pop={text,color,at:performance.now()}}
 
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x87ceeb);
-  scene.fog = new THREE.Fog(0x87ceeb, 22, 60);
+function menu(text){
+ $('msg').innerHTML=text;
+ $('list').innerHTML='';
+ STAGES.forEach((s,i)=>{
+  const b=document.createElement('button');
+  b.textContent=s.name+' · '+s.bpm+' BPM · 최고 '+store.get('os-best'+i)+'%';
+  b.onclick=()=>start(i);
+  $('list').append(b,document.createElement('br'));
+ });
+ $('off').textContent=offset+'ms';
+ $('menu').style.display='flex';
+}
 
-  const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 200);
+function end(clear){
+ const acc=Math.round(S.score/(S.t.length-1)*100);
+ if(clear&&acc>store.get('os-best'+S.n))store.set('os-best'+S.n,acc);
+ const text=(clear?'클리어! ':'실패… ')+'정확도 '+acc+'% · 완벽 '+S.perfect+'회';
+ if(!clear)out.disconnect();
+ S=null;menu(text);
+}
 
-  // 조명
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 0.9);
-  scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffffff, 0.9);
-  sun.position.set(12, 22, 8);
-  scene.add(sun);
+function miss(text){
+ S.life--;say(text,'#ff5c8a');
+ if(S.life<=0)end(false);
+}
 
-  // ---------------------------------------------------------------------------
-  // 월드 생성 (블록 데이터 + 메시)
-  // ---------------------------------------------------------------------------
-  const blocks = new Map(); // key "x,y,z" -> { mesh, type, hp, maxHp, damaged }
-  const worldGroup = new THREE.Group();
-  scene.add(worldGroup);
+function press(){
+ if(!S||ac.state!=='running'){if(S)ac.resume();return}
+ const time=now();
+ if(time<S.t[0]+S.spb*0.25)return;
+ const err=time-S.t[S.cur+1];
+ if(err<-WIN){miss('너무 빨라요');return}
+ const a=Math.abs(err);
+ if(a<=0.05){S.score+=1;S.perfect++;say('완벽!','#9dff6a')}
+ else if(a<=0.09){S.score+=0.7;say('좋아요','#ffe66a')}
+ else{S.score+=0.4;say(err<0?'조금 빠름':'조금 느림','#ffb45c')}
+ if(++S.cur===S.t.length-1)end(true);
+}
 
-  function keyOf(x, y, z) { return x + "," + y + "," + z; }
+addEventListener('keydown',e=>{
+ if(e.key==='['||e.key===']'){offset+=e.key===']'?10:-10;store.set('os-off',offset);$('off').textContent=offset+'ms';if(S)say('오프셋 '+offset+'ms','#fff');return}
+ if(!S)return;
+ e.preventDefault();
+ if(e.repeat)return;
+ if(e.key==='Escape'){ac.state==='running'?ac.suspend():ac.resume();return}
+ press();
+});
+cv.addEventListener('pointerdown',e=>{e.preventDefault();press()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&S)ac.suspend()});
 
-  // 심플한 값 노이즈 (지형 높이용)
-  function hash2(x, z) {
-    const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
-    return s - Math.floor(s);
-  }
-  function heightAt(x, z) {
-    const n = hash2(x, z) + hash2(x * 2, z * 2) * 0.5;
-    const base = 2 + Math.floor((n / 1.5) * (WORLD_HEIGHT - 3));
-    return Math.max(2, Math.min(WORLD_HEIGHT - 1, base));
-  }
+function orb(x,y,i,r){
+ g.fillStyle=g.shadowColor=i?'#d66aff':'#9dff6a';g.shadowBlur=20;g.beginPath();
+ if(i)g.rect(x-r,y-r,r*2,r*2);else g.arc(x,y,r*1.1,0,7);
+ g.fill();g.shadowBlur=0;
+}
 
-  function pickBlockType(x, y, z, h) {
-    if (y === h) {
-      if (h <= 3) return "sand";
-      return "grass";
-    }
-    if (y === h - 1) return "dirt";
-    if (y >= h - 2) return "stone";
-    const r = hash2(x * 3.1 + 11, z * 3.1 + 7 + y);
-    if (r > 0.93) return "diamond";
-    if (r > 0.82) return "iron";
-    return "stone";
-  }
-
-  // 각 블록 타입별로 공유 지오메트리/머티리얼 (성능)
-  const boxGeo = new THREE.BoxGeometry(BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
-  const matCache = new Map();
-  function getMaterial(type, damaged) {
-    const k = type + (damaged ? "_dmg" : "");
-    if (matCache.has(k)) return matCache.get(k);
-    const def = BLOCK_TYPES[type];
-    const color = new THREE.Color(def.color);
-    if (damaged) color.multiplyScalar(0.65);
-    const mat = new THREE.MeshLambertMaterial({
-      color,
-      transparent: damaged,
-      opacity: damaged ? 0.85 : 1,
-    });
-    matCache.set(k, mat);
-    return mat;
-  }
-
-  function addBlock(x, y, z, type) {
-    const def = BLOCK_TYPES[type];
-    const mesh = new THREE.Mesh(boxGeo, getMaterial(type, false));
-    mesh.position.set(x + 0.5, y + 0.5, z + 0.5);
-    worldGroup.add(mesh);
-    const k = keyOf(x, y, z);
-    blocks.set(k, {
-      mesh, type, x, y, z,
-      hp: def.hp, maxHp: def.hp, damaged: false,
-    });
-  }
-
-  function buildWorld() {
-    const half = Math.floor(WORLD_SIZE / 2);
-    for (let x = -half; x < half; x++) {
-      for (let z = -half; z < half; z++) {
-        const h = heightAt(x, z);
-        for (let y = 0; y <= h; y++) {
-          addBlock(x, y, z, pickBlockType(x, y, z, h));
-        }
-      }
-    }
-    // 나무 몇 그루 추가
-    const treeSpots = [[-5, -4], [4, 3], [-2, 5], [6, -3], [1, -6]];
-    treeSpots.forEach(([tx, tz]) => {
-      const th = heightAt(tx, tz);
-      for (let y = th + 1; y <= th + 3; y++) addBlock(tx, y, tz, "wood");
-      addBlock(tx, th + 4, tz, "leaves");
-      addBlock(tx + 1, th + 4, tz, "leaves");
-      addBlock(tx - 1, th + 4, tz, "leaves");
-      addBlock(tx, th + 4, tz + 1, "leaves");
-      addBlock(tx, th + 4, tz - 1, "leaves");
-      addBlock(tx, th + 5, tz, "leaves");
-    });
-  }
-  buildWorld();
-
-  // ---------------------------------------------------------------------------
-  // 플레이어 (1인칭 컨트롤)
-  // ---------------------------------------------------------------------------
-  const player = {
-    pos: new THREE.Vector3(0.5, 4.2, 0.5),
-    vel: new THREE.Vector3(0, 0, 0),
-    yaw: 0,
-    pitch: 0,
-    onGround: false,
-    height: 1.7,
-    radius: 0.35,
-  };
-
-  const keys = {};
-  window.addEventListener("keydown", (e) => {
-    keys[e.code] = true;
-    if (e.code.startsWith("Digit")) {
-      const idx = parseInt(e.code.slice(5), 10) - 1;
-      if (idx >= 0 && idx < WEAPONS.length) { currentWeapon = idx; updateHotbar(); }
-    }
-    if (e.code === "Space") e.preventDefault();
-  });
-  window.addEventListener("keyup", (e) => { keys[e.code] = false; });
-
-  // 마우스 / 터치 시점 회전
-  let pointerLocked = false;
-  let mining = false;     // 왼쪽 마우스 누른 상태
-  let mineTimer = 0;      // 자동 휘두름 타이머
-  const MINE_INTERVAL = 0.28; // 초 (연사 간격)
-
-  function onMouseMove(e) {
-    if (!pointerLocked) return;
-    const sens = 0.0022;
-    player.yaw -= e.movementX * sens;
-    player.pitch -= e.movementY * sens;
-    const limit = Math.PI / 2 - 0.02;
-    player.pitch = Math.max(-limit, Math.min(limit, player.pitch));
-  }
-  document.addEventListener("mousemove", onMouseMove);
-
-  document.addEventListener("pointerlockchange", () => {
-    pointerLocked = document.pointerLockElement === canvas;
-    if (!pointerLocked) mining = false;
-  });
-
-  canvas.addEventListener("mousedown", (e) => {
-    if (e.button === 0) {
-      if (!pointerLocked) {
-        canvas.requestPointerLock && canvas.requestPointerLock();
-      }
-      mining = true;
-      mineTimer = 0; // 즉시 한 번 휘두름
-    }
-  });
-  window.addEventListener("mouseup", (e) => {
-    if (e.button === 0) mining = false;
-  });
-
-  // 터치 컨트롤 (모바일)
-  const btnUp = document.getElementById("btnUp");
-  const btnDown = document.getElementById("btnDown");
-  if (btnUp) {
-    btnUp.addEventListener("touchstart", (e) => { keys["KeyW"] = true; e.preventDefault(); });
-    btnUp.addEventListener("touchend", () => { keys["KeyW"] = false; });
-  }
-  if (btnDown) {
-    btnDown.addEventListener("touchstart", (e) => { keys["KeyS"] = true; e.preventDefault(); });
-    btnDown.addEventListener("touchend", () => { keys["KeyS"] = false; });
-  }
-
-  // ---------------------------------------------------------------------------
-  // 레이캐스트 (바라보는 블록 탐지)
-  // ---------------------------------------------------------------------------
-  const raycaster = new THREE.Raycaster();
-  const centerScreen = new THREE.Vector2(0, 0);
-
-  function getTargetedBlock() {
-    raycaster.setFromCamera(centerScreen, camera);
-    raycaster.far = REACH;
-    const meshes = [];
-    blocks.forEach((b) => meshes.push(b.mesh));
-    const hits = raycaster.intersectObjects(meshes, false);
-    if (hits.length === 0) return null;
-    const hit = hits[0];
-    // 어떤 블록인지 찾기 (mesh->block 매핑)
-    for (const [, b] of blocks) {
-      if (b.mesh === hit.object) return { block: b, point: hit.point, normal: hit.face.normal };
-    }
-    return null;
-  }
-
-  // ---------------------------------------------------------------------------
-  // 채굴 / 파괴 로직
-  // ---------------------------------------------------------------------------
-  let destroyedCount = 0;
-  const destroyedEl = document.getElementById("destroyed");
-
-  function hitBlock(block) {
-    const weapon = WEAPONS[currentWeapon];
-    block.hp -= weapon.power;
-    if (block.hp <= 0) {
-      destroyBlock(block);
-      destroyedCount++;
-      if (destroyedEl) destroyedEl.textContent = destroyedCount;
-    } else if (!block.damaged) {
-      block.damaged = true;
-      block.mesh.material = getMaterial(block.type, true);
-    }
-  }
-
-  function destroyBlock(block) {
-    worldGroup.remove(block.mesh);
-    blocks.delete(keyOf(block.x, block.y, block.z));
-    spawnParticles(block);
-  }
-
-  // 간단한 파괴 파티클
-  const particles = [];
-  function spawnParticles(block) {
-    const def = BLOCK_TYPES[block.type];
-    for (let i = 0; i < 8; i++) {
-      const geo = new THREE.BoxGeometry(0.12, 0.12, 0.12);
-      const mat = new THREE.MeshBasicMaterial({ color: def.color });
-      const p = new THREE.Mesh(geo, mat);
-      p.position.set(block.x + 0.5, block.y + 0.5, block.z + 0.5);
-      p.userData.vel = new THREE.Vector3(
-        (Math.random() - 0.5) * 3,
-        Math.random() * 3 + 1,
-        (Math.random() - 0.5) * 3
-      );
-      p.userData.life = 0.6;
-      scene.add(p);
-      particles.push(p);
-    }
-  }
-
-  function updateParticles(dt) {
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-      p.userData.life -= dt;
-      p.userData.vel.y -= 9.8 * dt;
-      p.position.addScaledVector(p.userData.vel, dt);
-      if (p.userData.life <= 0) {
-        scene.remove(p);
-        p.geometry.dispose();
-        p.material.dispose();
-        particles.splice(i, 1);
-      }
-    }
-  }
-
-  // ---------------------------------------------------------------------------
-  // 충돌 처리 (플레이어 vs 블록)
-  // ---------------------------------------------------------------------------
-  function collide(pos) {
-    // 플레이어 AABB: x/z 반경, y 아래/위
-    const r = player.radius;
-    const minX = pos.x - r, maxX = pos.x + r;
-    const minY = pos.y - player.height, maxY = pos.y + 0.1;
-    const minZ = pos.z - r, maxZ = pos.z + r;
-    for (const [, b] of blocks) {
-      const bx0 = b.x, bx1 = b.x + 1;
-      const by0 = b.y, by1 = b.y + 1;
-      const bz0 = b.z, bz1 = b.z + 1;
-      if (maxX > bx0 && minX < bx1 && maxY > by0 && minY < by1 && maxZ > bz0 && minZ < bz1) {
-        return b;
-      }
-    }
-    return null;
-  }
-
-  function movePlayer(dt) {
-    // 입력에 따른 수평 속도
-    const speed = 5.2;
-    let mx = 0, mz = 0;
-    if (keys["KeyW"]) mz -= 1;
-    if (keys["KeyS"]) mz += 1;
-    if (keys["KeyA"]) mx -= 1;
-    if (keys["KeyD"]) mx += 1;
-    const len = Math.hypot(mx, mz) || 1;
-    mx /= len; mz /= len;
-
-    const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
-    // yaw 기준으로 전방 벡터 계산
-    const fwdX = -sin, fwdZ = -cos;
-    const rightX = cos, rightZ = -sin;
-    const vx = (fwdX * -mz + rightX * mx) * speed;
-    const vz = (fwdZ * -mz + rightZ * mx) * speed;
-
-    // 수평 이동 + 충돌
-    const tryPos = player.pos.clone();
-    tryPos.x += vx * dt;
-    if (!collide(tryPos)) player.pos.x = tryPos.x;
-    tryPos.copy(player.pos);
-    tryPos.z += vz * dt;
-    if (!collide(tryPos)) player.pos.z = tryPos.z;
-
-    // 점프 & 중력
-    player.vel.y -= 22 * dt;
-    if (keys["Space"] && player.onGround) {
-      player.vel.y = 8.2;
-      player.onGround = false;
-    }
-    let ny = player.pos.y + player.vel.y * dt;
-    const nextPos = player.pos.clone();
-    nextPos.y = ny;
-    const hit = collide(nextPos);
-    if (hit) {
-      if (player.vel.y < 0) {
-        // 착지: 블록 윗면에 올라섬
-        player.pos.y = hit.y + 1 + player.height - 0.01;
-        player.onGround = true;
-      } else {
-        // 머리 부딪힘
-        player.pos.y = hit.y - 0.1;
-      }
-      player.vel.y = 0;
-    } else {
-      player.pos.y = ny;
-      player.onGround = false;
-    }
-  }
-
-  // ---------------------------------------------------------------------------
-  // HUD (핫바) 렌더
-  // ---------------------------------------------------------------------------
-  const hotbarEl = document.getElementById("hotbar");
-  function buildHotbar() {
-    hotbarEl.innerHTML = "";
-    WEAPONS.forEach((w, i) => {
-      const div = document.createElement("div");
-      div.className = "slot" + (i === currentWeapon ? " active" : "");
-      div.innerHTML = `<div class="ico">${w.ico}</div><div>${w.name}</div><div class="pwr">파워 ${w.power}</div>`;
-      div.addEventListener("click", () => { currentWeapon = i; updateHotbar(); });
-      hotbarEl.appendChild(div);
-    });
-  }
-  function updateHotbar() {
-    Array.from(hotbarEl.children).forEach((el, i) => {
-      el.className = "slot" + (i === currentWeapon ? " active" : "");
-    });
-  }
-  buildHotbar();
-
-  // ---------------------------------------------------------------------------
-  // 메인 루프
-  // ---------------------------------------------------------------------------
-  let lastTime = performance.now();
-  let running = false;
-
-  function animate(now) {
-    requestAnimationFrame(animate);
-    const dt = Math.min((now - lastTime) / 1000, 0.05);
-    lastTime = now;
-    if (!running) return;
-
-    // 자동 휘두름: 왼쪽 마우스 누른 상태 유지 시 반복 타격
-    if (mining) {
-      mineTimer -= dt;
-      if (mineTimer <= 0) {
-        const target = getTargetedBlock();
-        if (target) hitBlock(target.block);
-        mineTimer = MINE_INTERVAL;
-      }
-    }
-
-    movePlayer(dt);
-    updateParticles(dt);
-
-    // 카메라를 플레이어 시점에 위치
-    camera.position.set(player.pos.x, player.pos.y, player.pos.z);
-    const q = new THREE.Quaternion();
-    q.setFromEuler(new THREE.Euler(player.pitch, player.yaw, 0, "YXZ"));
-    camera.quaternion.copy(q);
-
-    renderer.render(scene, camera);
-  }
-  requestAnimationFrame(animate);
-
-  // ---------------------------------------------------------------------------
-  // 시작 / 리사이즈 / 정리
-  // ---------------------------------------------------------------------------
-  const overlay = document.getElementById("overlay");
-  document.getElementById("startBtn").addEventListener("click", () => {
-    overlay.style.display = "none";
-    running = true;
-    lastTime = performance.now();
-    canvas.requestPointerLock && canvas.requestPointerLock();
-  });
-
-  window.addEventListener("resize", () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
-})();
+function draw(){
+ requestAnimationFrame(draw);
+ g.clearRect(0,0,W,H);
+ if(!S)return;
+ const u=Math.max(44,Math.min(72,W/8)),time=now(),last=S.t.length-1;
+ while(ac.state==='running'&&time>S.t[S.cur+1]+WIN){
+  S.cur++;miss('놓쳤어요');
+  if(!S)return;
+  if(S.cur===last){end(true);return}
+ }
+ const p=S.tiles[S.cur];
+ cam.x+=(p.x-cam.x)*0.1;cam.y+=(p.y-cam.y)*0.1;
+ const sx=q=>W/2+(q.x-cam.x)*u,sy=q=>H/2+(q.y-cam.y)*u;
+ for(let i=Math.min(last,S.cur+12);i>=Math.max(0,S.cur-3);i--){
+  g.globalAlpha=i<S.cur?0.2:Math.max(0.15,1-(i-S.cur)*0.08);
+  g.fillStyle=i===last?'#ffe66a':i===S.cur+1?'#6a5aa8':'#3b3160';
+  const q=S.tiles[i],s=u*0.72;
+  g.fillRect(sx(q)-s/2,sy(q)-s/2,s,s);
+  const k=i&&i<last?(S.t[i+1]-S.t[i])/S.spb:1;
+  if(k!==1){g.fillStyle='#fff';g.font='bold '+u*0.26+'px sans-serif';g.textAlign='center';g.fillText(k<1?'빠':'느',sx(q),sy(q)+u*0.09)}
+ }
+ g.globalAlpha=1;
+ const ang=S.d[S.cur]-Math.PI*(S.t[S.cur+1]-time)/S.spb,pi=S.cur%2;
+ g.strokeStyle='#ffffff22';g.beginPath();g.arc(sx(p),sy(p),u,0,7);g.stroke();
+ orb(sx(p),sy(p),pi,u*0.17);
+ orb(sx(p)+Math.cos(ang)*u,sy(p)+Math.sin(ang)*u,1-pi,u*0.17);
+ g.fillStyle='#fff';g.textAlign='left';g.font='18px sans-serif';
+ g.fillText(S.st.name+'  '+Math.round(S.cur/last*100)+'%',16,30);
+ g.fillText('♥'.repeat(S.life),16,56);
+ g.textAlign='center';g.font='bold 30px sans-serif';
+ if(time<S.t[0])g.fillText(Math.max(1,Math.ceil((S.t[0]-time)/S.spb)),W/2,H/2-u*2);
+ else if(performance.now()-pop.at<500){g.fillStyle=pop.color;g.fillText(pop.text,W/2,H/2-u*2)}
+ if(ac.state!=='running'){g.fillStyle='#fff';g.fillText('일시정지 (누르면 계속)',W/2,H*0.8)}
+}
+menu($('msg').innerHTML);
+draw();
 </script>
 </body>
 </html>
