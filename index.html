@@ -153,7 +153,16 @@ function draw(){
  g.globalAlpha=1;
  const ang=S.d[S.cur]-Math.PI*(S.t[S.cur+1]-time)/S.spb,pi=S.cur%2;
  g.strokeStyle='#ffffff22';g.beginPath();g.arc(sx(p),sy(p),u,0,7);g.stroke();
- orb(sx(p),sy(p),pi,u*0.17);
+ orb(sx(p)+Math.cos(ang)*u,sy(p)+Math.sin(ang)*u,pi,u*0.22);
+ if(pop.text&&performance.now()-pop.at<700){g.fillStyle=pop.color;g.font='bold 22px sans-serif';g.textAlign='center';g.fillText(pop.text,W/2,H*0.22)}
+}
+menu($('msg').innerHTML);
+requestAnimationFrame(draw);
+</script></body></html>ang)*u,sy(p)+Math.sin(ang)*u,pi,u*0.22);
+ if(pop.text&&performance.now()-pop.at<700){g.fillStyle=pop.color;g.font='bold 22px sans-serif';g.textAlign='center';g.fillText(pop.text,W/2,H*0.22)}
+}
+menu($('msg').innerHTML);
+requestAnimationFrame(draw);u*0.17);
  orb(sx(p)+Math.cos(ang)*u,sy(p)+Math.sin(ang)*u,1-pi,u*0.17);
  g.fillStyle='#fff';g.textAlign='left';g.font='18px sans-serif';
  g.fillText(S.st.name+'  '+Math.round(S.cur/last*100)+'%',16,30);
